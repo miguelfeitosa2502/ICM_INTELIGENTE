@@ -1,0 +1,8 @@
+# Configuração mínima do Supabase CLI.
+# Troque pelo "Reference ID" do seu projeto (Project Settings > General).
+project_id = "wguihetvndraihnxbohc"
+
+[functions.chat]
+# true = só aceita chamadas de usuários logados (o supabase-js envia o token
+# automaticamente). Isso impede que estranhos gastem a sua chave de IA.
+verify_jwt = true

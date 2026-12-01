@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>IMC Inteligente</title>
+  <meta name="description" content="Calcule seu IMC, guarde seu histórico e tire dúvidas com um assistente de IA.">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+
+  <!-- Aplica o tema salvo ANTES de desenhar a página (evita "piscar" claro/escuro) -->
+  <script>
+    (function () {
+      var salvo = localStorage.getItem("tema");
+      var escuro = window.matchMedia("(prefers-color-scheme: dark)").matches;
+      document.documentElement.dataset.theme = salvo || (escuro ? "dark" : "light");
+    })();
+  </script>
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="brand">
+      <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
+        <rect width="28" height="28" rx="8" fill="var(--brand)"/>
+        <path d="M6 17h4l2-6 4 10 2-4h4" fill="none" stroke="var(--brand-ink)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span>IMC Inteligente</span>
+    </div>
+    <div class="topbar-actions">
+      <span id="user-email" class="user-email" hidden></span>
+      <button id="btn-logout" class="btn btn-ghost" hidden>Sair</button>
+      <button id="btn-theme" class="btn btn-icon" aria-label="Alternar tema claro/escuro">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="container">
+
+    <!-- ============ LOGIN / CADASTRO (aparece quando não há usuário logado) ============ -->
+    <section id="auth-section" class="auth-wrap" aria-labelledby="auth-title">
+      <div class="card auth-card">
+        <h1 id="auth-title">Entre para calcular e guardar seu IMC</h1>
+        <p class="muted">Cada pessoa vê apenas o próprio histórico.</p>
+
+        <form id="auth-form" novalidate>
+          <label for="auth-email">E-mail</label>
+          <input id="auth-email" type="email" autocomplete="email" required>
+
+          <label for="auth-senha">Senha <span class="muted">(mínimo 6 caracteres)</span></label>
+          <input id="auth-senha" type="password" minlength="6" autocomplete="current-password" required>
+
+          <button id="auth-submit" type="submit" class="btn btn-primary">Entrar</button>
+          <p id="auth-msg" class="msg" role="status" aria-live="polite"></p>
+        </form>
+
+        <p class="muted center">
+          <span id="auth-troca-texto">Ainda não tem conta?</span>
+          <button id="auth-troca" type="button" class="link-btn">Criar conta</button>
+        </p>
+      </div>
+    </section>
+
+    <!-- ============ APLICATIVO (aparece depois do login) ============ -->
+    <div id="app-section" hidden>
+
+      <section class="hero">
+        <h1>Qual é o seu IMC?</h1>
+        <p class="muted">Informe seus dados, veja onde você está na escala e converse com o assistente para entender o resultado.</p>
+      </section>
+
+      <div class="grid">
+
+        <!-- ---------- Calculadora ---------- -->
+        <section class="card" aria-labelledby="calc-title">
+          <h2 id="calc-title">Calculadora de IMC</h2>
+
+          <!-- Visão 1: formulário -->
+          <form id="imc-form" novalidate>
+            <div class="field">
+              <label for="idade">Idade (anos)</label>
+              <input id="idade" type="number" inputmode="numeric" min="1" max="120" step="1" placeholder="Ex.: 25" required>
+            </div>
+            <div class="field">
+              <label for="peso">Peso (kg)</label>
+              <input id="peso" type="text" inputmode="decimal" placeholder="Ex.: 68,5" required>
+            </div>
+            <div class="field">
+              <label for="altura">Altura (metros)</label>
+              <input id="altura" type="text" inputmode="decimal" placeholder="Ex.: 1,70" required>
+            </div>
+            <button type="submit" class="btn btn-primary">Calcular IMC</button>
+            <p id="form-error" class="msg error" role="alert"></p>
+            <p class="note">O IMC é apenas uma estimativa e não substitui a avaliação de um profissional de saúde.</p>
+          </form>
+
+          <!-- Visão 2: resultado -->
+          <div id="resultado" hidden aria-live="polite">
+            <div class="result-head" id="result-head" data-faixa="normal">
+              <div>
+                <p class="result-label">Seu IMC</p>
+                <p class="result-value" id="res-imc">0,0</p>
+              </div>
+              <p class="badge" id="res-classe">—</p>
+            </div>
+
+            <!-- Medidor visual: cada segmento é uma faixa da escala (15 a 40) -->
+            <div class="gauge" id="gauge" role="img" aria-label="">
+              <div class="gauge-bar">
+                <span class="seg" style="flex:3.5;background:var(--c-abaixo)"></span>
+                <span class="seg" style="flex:6.5;background:var(--c-normal)"></span>
+                <span class="seg" style="flex:5;background:var(--c-sobrepeso)"></span>
+                <span class="seg" style="flex:5;background:var(--c-ob1)"></span>
+                <span class="seg" style="flex:5;background:var(--c-ob2)"></span>
+                <span class="gauge-marker" id="gauge-marker"></span>
+              </div>
+              <div class="gauge-scale" aria-hidden="true">
+                <span style="left:0%">15</span>
+                <span style="left:14%">18,5</span>
+                <span style="left:40%">25</span>
+                <span style="left:60%">30</span>
+                <span style="left:80%">35</span>
+                <span style="left:100%">40+</span>
+              </div>
+            </div>
+
+            <dl class="used">
+              <div><dt>Peso utilizado</dt><dd id="res-peso">—</dd></div>
+              <div><dt>Altura utilizada</dt><dd id="res-altura">—</dd></div>
+            </dl>
+
+            <p id="aviso-idade" class="warn" hidden>A classificação acima vale para adultos. Para crianças, adolescentes e idosos a interpretação é diferente: procure um profissional de saúde.</p>
+            <p id="save-status" class="msg" role="status"></p>
+            <p class="note">O IMC é apenas uma estimativa e não substitui a avaliação de um profissional de saúde.</p>
+
+            <button id="btn-novo" class="btn btn-secondary" type="button">Fazer outro cálculo</button>
+          </div>
+        </section>
+
+        <!-- ---------- Assistente IA ---------- -->
+        <section class="card chat-card" aria-labelledby="chat-title">
+          <h2 id="chat-title">Assistente IA</h2>
+          <div id="chat-log" class="chat-log" role="log" aria-live="polite" aria-label="Conversa com o assistente"></div>
+
+          <div class="chips" id="chips">
+            <button type="button" class="chip">O que significa meu IMC?</button>
+            <button type="button" class="chip">Como o IMC é calculado?</button>
+            <button type="button" class="chip">Por que o IMC tem limitações?</button>
+            <button type="button" class="chip">Como ter hábitos mais saudáveis?</button>
+          </div>
+
+          <form id="chat-form" class="chat-form" autocomplete="off">
+            <label for="chat-input" class="sr-only">Sua pergunta</label>
+            <input id="chat-input" type="text" maxlength="500" placeholder="Pergunte sobre IMC e hábitos saudáveis">
+            <button type="submit" class="btn btn-primary" id="chat-send">Enviar</button>
+          </form>
+          <p class="note">Respostas educativas, sem diagnóstico médico.</p>
+        </section>
+      </div>
+
+      <!-- ---------- Histórico ---------- -->
+      <section class="card" aria-labelledby="hist-title">
+        <h2 id="hist-title">Meu histórico</h2>
+        <p id="hist-status" class="msg error" role="status" aria-live="polite"></p>
+        <p id="hist-vazio" class="muted" hidden>Você ainda não tem cálculos salvos. Faça o primeiro na calculadora.</p>
+        <table class="hist" id="hist-tabela" hidden>
+          <thead>
+            <tr><th>Data</th><th>Peso</th><th>Altura</th><th>IMC</th><th>Classificação</th><th><span class="sr-only">Ações</span></th></tr>
+          </thead>
+          <tbody id="hist-corpo"></tbody>
+        </table>
+      </section>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <p>Projeto escolar. O IMC é apenas uma estimativa e não substitui avaliação profissional.</p>
+  </footer>
+
+  <!-- Biblioteca oficial do Supabase (versão fixa para estabilidade) -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
